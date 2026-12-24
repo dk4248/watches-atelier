@@ -1,0 +1,102 @@
+// Lexus LFA cabin (left-hand drive, red and black press-car trim), from the official interior photos.
+import { DEG, Geo, M4, TAU, box, cylX, extrude, lerp, merge, polarX, poly, revolve, rod, sphere, spline, sweep, symY, v3 } from '../lib/geo.mjs';
+import * as S from '../lib/sdf.mjs';
+import { byTag, offsetSurf, subdivide, thicken } from '../lib/surf.mjs';
+import { belt, knob, loft, mirror, pedals, plateX, rimSeg, screen, seat, stitches, wheelFrame } from '../lib/cabin.mjs';
+import { lfaGreenhouse } from './surface.mjs';
+
+const yD = -360; // driver's centre line
+export function buildInterior(sc) {
+  const part = (id, name, desc, o = {}) => sc.part(id, { name, cat: 'interior', desc, aoGroup: 'cabin', explode: [0, 0, 900, 0.3], ...o });
+  // ---- seats
+  const st = seat({ w: 318, bol: 60, back: 25, h: 590, headZ: 690, headW: 236, headH: 176, grooves: 0, lumbar: 6 }), H = [1660, 0, 284];
+  for (const s of [-1, 1]) {
+    const p = part(`seat-${s < 0 ? 'driver' : 'passenger'}`, s < 0 ? 'Driver’s seat' : 'Passenger’s seat', 'Hand-stitched leather buckets set close to the middle of the car, near its centre of gravity.', { explode: [120, s * 60, 1000, 0.3] }), m = M4.t(H[0], 360 * s, H[2]);
+    p.add(st.body.apply(m), 'leather2').add(st.head.apply(m), 'leather2').add(st.shell.apply(m), 'gloss').add(st.seams.apply(m), 'stitch', { ao: false }).add(symY(box(-150, 175, -138, 420, 26, 26, 5)).apply(m), 'darkSteel');
+    p.add(belt([H[0], 360 * s, H[2]], s), 'belt').add(box(H[0] + 10, 360 * s - s * 236, H[2] - 10, 34, 20, 70, 5), 'gloss').add(box(H[0] + 10, 360 * s - s * 236, H[2] + 28, 20, 14, 8, 2), 'red');
+  }
+  // ---- floor, tunnel, sills, firewall
+  {
+    const F = part('carpet', 'Carpets', 'Deep-pile carpet over the carbon floor.', { explode: [0, 0, 620, 0.3] });
+    for (const s of [-1, 1]) { const w = [[560, 330], [640, 214], [760, 160], [1200, 150], [1500, 152], [1900, 156]].map(([x, z]) => [[x, 128 * s, z + (x < 700 ? 20 : 0)], [x, 260 * s, z], [x, 430 * s, z], [x, 600 * s, z], [x, 672 * s, z + 16], [x, 690 * s, z + 90]]); F.add(loft(w, { face: [0.1, 0, 1] }), 'carpet2'); F.add(extrude(poly.round([[820, 170], [1390, 170], [1390, 620], [820, 620]], 40).map(([x, y]) => [x, y * s]), 9, { bevel: 3 }).at(0, 0, 151), 'carpet2'); }
+    const T = part('cabin-tub', 'Carbon cabin', 'The seats bolt to a carbon-fibre tub that weighs 100 kg less than an aluminium one would.', { cat: 'structure', facts: { Material: 'CFRP', Saving: '100 kg' }, xray: false, explode: [0, 0, 300, 0.2], priority: 1 });
+    for (const s of [-1, 1]) { const sill = [[700, 0], [900, 1], [1300, 1], [1700, 1], [1960, 0]].map(([x, k]) => [[x, 690, 168], [x, 694, 300 + 14 * k], [x, 712, 334 + 16 * k], [x, 770, 338 + 14 * k], [x, 806, 318 + 10 * k], [x, 826, 240], [x, 830, 160]].map(([a, y, z]) => [a, y * s, z])); T.add(loft(sill, { crease: { 2: 1.2, 4: 1.2 }, face: [0, 0, 1] }), 'carbonStructure'); }
+    const tub = S.smin(14, S.box([1290, 0, 141], [1400, 1330, 12], 4), ...[-1, 1].map((s) => S.beam([640, s * 748, 236], [2040, s * 748, 236], 128, 150, 18)), S.box([1300, 0, 330], [1360, 208, 16], 6), ...[-1, 1].map((s) => S.box([1300, s * 104, 236], [1360, 12, 190], 4)), S.beam([600, -700, 560], [600, 700, 560], 26, 520, 8), S.beam([1960, -660, 420], [1960, 660, 420], 26, 500, 8), ...[-1, 1].flatMap((s) => [S.beam([640, s * 730, 330], [770, s * 730, 830], 80, 70, 14, [1, 0, 0]), S.beam([770, s * 722, 822], [1330, s * 518, 1102], 44, 40, 12), S.beam([1330, s * 518, 1102], [2060, s * 480, 1108], 44, 40, 12), S.beam([2000, s * 726, 260], [2060, s * 486, 1100], 70, 60, 14, [1, 0, 0]), S.beam([2060, s * 480, 1106], [2900, s * 446, 938], 40, 40, 12), S.beam([2000, s * 640, 420], [2960, s * 470, 560], 60, 90, 14), S.beam([600, s * 420, 420], [-240, s * 420, 470], 70, 96, 14)]));
+    const holes = [S.box([600, 0, 330], [80, 210, 300], 20), ...[-1, 1].map((s) => S.box([1960, s * 300, 540], [80, 320, 160], 30)), S.box([1960, 0, 300], [80, 230, 300], 20)];
+    T.add(S.mesh(S.sub(tub, ...holes), { min: [-300, -840, 120], max: [3000, 840, 1180], h: 9, err: 0.6, name: 'tub' }), 'carbonStructure', { edge: 90 });
+    F.add(loft([[[520, -690, 330], [520, 0, 420], [520, 690, 330]], [[560, -690, 560], [560, 0, 600], [560, 690, 560]], [[610, -690, 790], [600, 0, 800], [610, 690, 790]]], { face: [1, 0, 0] }), 'carpet2');
+    part('sill-plates', 'Sill plates', 'Bare carbon with the LFA name.', { explode: [0, 0, 640, 0.3], priority: 3 }).add([-1, 1].map((s) => extrude(poly.rect(620, 54, 12), 3, { bevel: 1 }).at(1330, 744 * s, 352)), 'carbon');
+  }
+  // ---- dashboard
+  const DS = part('dashboard', 'Dashboard', 'Layered around the driver: a hooded instrument pod, a slim band of air vents and a leather pad stretched to the doors.', { priority: 1, explode: [-120, 0, 1150, 0.35] });
+  {
+    // pad: profiles across the car; the pod swells around the driver
+    const ys = [-716, -640, -566, -520, -470, -360, -250, -200, -154, -90, 60, 260, 470, 640, 716], pod = (y) => Math.max(0, 1 - Math.pow(Math.abs(y - yD) / 196, 4));
+    const rows = ys.map((y) => { const k = pod(y), e = Math.pow(Math.abs(y) / 716, 3), b = 56 * e; return [[610 + b, y, 872 - 6 * e], [760 + b * 0.4, y, 866 + 8 * k], [900, y, 852 + 32 * k], [990, y, 838 + 62 * k], [1040 + 26 * k, y, 818 + 74 * k], [1052 + 34 * k, y, 794 + 82 * k], [1040 + 30 * k, y, 776 + 84 * k], [1016 + 20 * k, y, 770 + 84 * k]]; });
+    DS.add(loft(rows, { crease: { 5: 0.8 }, face: [0.3, 0, 1] }), 'leather');
+    // pod: round tunnel with the display at its end
+    const pod2 = Array.from({ length: 33 }, (_, k) => { const a = (k / 32) * TAU, c = Math.cos(a), q = Math.sin(a), e = (rx, rz) => [rx * Math.sign(c) * Math.pow(Math.abs(c), 0.86), rz * Math.sign(q) * Math.pow(Math.abs(q), 0.86)]; const P = (x, rx, rz) => { const [y, z] = e(rx, rz); return [x - z * 0.16, yD + y, 794 + z]; }; return [P(1012, 128, 78), P(1050, 142, 86), P(1080, 152, 93), P(1088, 160, 98), P(1080, 170, 106), P(1040, 176, 110), P(990, 176, 110)]; });
+    DS.add(loft(pod2, { crease: { 3: 1 }, face: (p) => [p[0] > 1060 ? 1 : 0.2, -(p[1] - yD) * 0.002, -(p[2] - 794) * 0.002] }), 'satinBlack').add(extrude(Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * TAU, c = Math.cos(a), q = Math.sin(a); return [130 * Math.sign(c) * Math.pow(Math.abs(c), 0.86), 80 * Math.sign(q) * Math.pow(Math.abs(q), 0.86)]; }), 3).apply(M4.mul(M4.t(1004, yD, 794), M4.ry(Math.PI / 2 - 0.16), M4.rz(Math.PI / 2))), 'gloss');
+    // rotary controls on both sides of the pod
+    for (const s of [-1, 1]) { const m = M4.axisX([1052, yD + s * 158, 838], [0, s, 0]); DS.add([knob(25, 34, { grip: 0 }).apply(m), knob(22, 26).apply(M4.axisX([1052, yD + s * 194, 838], [0, s, 0]))], 'gloss').add([cylX(25.6, 30, 35, { seg: 48 }).apply(m), cylX(22.6, 57, 60, { seg: 48 }).apply(m)], 'aluminium'); }
+    // vent band: chrome slats, right of the pod and left at the door
+    const band = (y0, y1) => { const n = 4, L = y1 - y0, c = (y0 + y1) / 2; return { slats: Array.from({ length: n }, (_, k) => box(1034 - k * 2.2, c, 792 - k * 13.5, 16, L - 6, 3, 1)), frame: merge(box(1030, c, 803, 26, L, 5, 1.5), box(1022, c, 738, 26, L, 5, 1.5), box(1026, y0, 770, 26, 6, 68, 2), box(1026, y1, 770, 26, 6, 68, 2)), back: box(1002, c, 770, 6, L, 62), vanes: Array.from({ length: Math.round(L / 34) }, (_, k) => box(1012, y0 + 17 + k * 34, 770, 18, 2, 58, 0.5)) }; };
+    for (const [a, b] of [[-150, 236], [-712, -566]]) { const v = band(a, b); DS.add(v.slats, 'polished').add(v.frame, 'aluminium').add(v.back, 'dark').add(v.vanes, 'satinBlack'); }
+    // passenger side: matte carbon band, metal shelf, glovebox
+    DS.add(loft([[-150, 300], [240, 300]].length ? [[236, 0], [420, 1], [600, 1], [712, 0]].map(([y]) => [[1036, y, 776], [1030, y, 740], [1020, y, 690], [1022, y, 664]]) : [], { face: [1, 0, 0] }), 'carbonMatte');
+    DS.add(loft([[130, 0], [300, 0], [500, 0], [712, 0]].map(([y]) => [[1010, y, 664], [1052, y, 658], [1072, y, 650], [1070, y, 640], [1020, y, 632]]), { crease: { 2: 1.5, 3: 1.5 }, face: [0.4, 0, 1] }), 'aluminium');
+    DS.add(loft([[124, 0], [300, 0], [500, 0], [700, 0]].map(([y]) => [[1056, y, 634], [1040, y, 560], [1000, y, 470], [930, y, 410], [800, y, 380]]), { face: [1, 0, -0.4] }), 'leather').add(loft([[-708, 0], [-600, 0], [-500, 0], [-250, 0], [-140, 0]].map(([y]) => [[1024, y, 720], [1020, y, 640], [1000, y, 540], [940, y, 450], [800, y, 400]]), { face: [1, 0, -0.4] }), 'leather');
+    DS.add(box(1046, 420, 600, 3, 520, 1.2), 'dark').add([box(1043, 420, 624, 4, 60, 12, 2)], 'aluminium');
+    DS.add(stitches(loft(rows, { face: [0.3, 0, 1] }), [[1046, -100, 812], [1048, 200, 812], [1048, 640, 806]], { gap: 7, len: 4.6, r: 0.8 }), 'stitchRed', { ao: false });
+  }
+  { // displays
+    const D = part('instruments', 'Instrument display', 'A digital dial, because no needle could keep up: the V10 can rev from idle to 9,000 rpm in 0.6 seconds. A real metal ring slides across it.', { priority: 1, facts: { Type: 'TFT with a moving metal ring' }, explode: [60, 0, 1250, 0.35] });
+    sc.extra.decals = { ...(sc.extra.decals || {}), 'gauge-lfa': { dynamic: 'gauge', style: 'lfa', w: 1024, h: 640, bg: '#020304', emissive: 1.25 }, 'nav-lfa': { dynamic: 'static', style: 'lfa-nav', w: 768, h: 448, bg: '#04070d', emissive: 0.9, text: ['LEXUS'], color: '#dfe8f4', font: '500 92px Jost', spacing: 18 }, 'lfa-start': { text: ['ENGINE', 'START'], w: 256, h: 128, color: '#e8eaee', font: '600 40px Jost', spacing: 2 } };
+    const g = screen([1019, yD, 794], [0, 1, 0], [-0.16, 0, 1], 236, 148); D.add(g.geo, 'decal:gauge-lfa', { uv: g.uv, ao: false });
+    D.add(revolve([[0, 50], [0, 55], [5, 55], [7, 52.5], [6, 50]], 90).apply(M4.mul(M4.t(1021, yD, 794), M4.ry(-0.16))), 'polished');
+    const n = screen([1080, 4, 714], [0, 1, 0], [-0.34, 0, 1], 158, 92); D.add(n.geo, 'decal:nav-lfa', { uv: n.uv, ao: false }).add(S.mesh(S.sub(S.xf(S.box([-16, 0, 0], [34, 196, 122], 9), M4.mul(M4.t(1078, 4, 714), M4.ry(-0.33))), S.xf(S.box([10, 0, 0], [24, 160, 94], 3), M4.mul(M4.t(1078, 4, 714), M4.ry(-0.33)))), { min: [1010, -110, 630], max: [1130, 120, 800], h: 2.6 }), 'gloss');
+  }
+  { // centre console
+    const C = part('console', 'Centre console', 'Narrow, because the torque tube and both exhaust pipes are stacked underneath it. The knob works the screen like a computer mouse.', { priority: 1, explode: [40, 0, 780, 0.3] });
+    const sec = [[1096, 690, 122], [1180, 652, 120], [1300, 606, 116], [1420, 574, 110], [1500, 566, 106], [1620, 574, 104], [1760, 588, 104], [1880, 590, 106]].map(([x, z, h]) => [[x + 30, -h - 26, 160], [x + 10, -h - 16, z - 130], [x, -h - 4, z - 26], [x, -h + 8, z - 4], [x, -h * 0.5, z + 2], [x, 0, z + 4], [x, h * 0.5, z + 2], [x, h - 8, z - 4], [x, h + 4, z - 26], [x + 10, h + 16, z - 130], [x + 30, h + 26, 160]]);
+    const g = loft(sec, { crease: { 3: 0.6, 7: 0.6 }, face: (p) => [0, p[1] * 0.004, 1] }); C.add(g, 'leather').add([-1, 1].map((s) => stitches(g, [[1440, 84 * s, 580], [1600, 86 * s, 580], [1860, 86 * s, 596]], { gap: 7, len: 4.6, r: 0.8 })), 'stitchRed', { ao: false });
+    // satin metal deck and its rails
+    const deck = [[1100, 694, 104], [1180, 657, 104], [1300, 611, 101], [1420, 579, 95], [1486, 571, 88]].map(([x, z, h]) => [[x, -h - 8, z - 16], [x, -h, z + 7], [x, -h + 12, z + 8], [x, -h + 17, z + 3], [x, 0, z + 5], [x, h - 17, z + 3], [x, h - 12, z + 8], [x, h, z + 7], [x, h + 8, z - 16]]); C.add(loft(deck, { crease: { 1: 1.4, 3: 1, 5: 1, 7: 1.4 }, face: [0, 0, 1] }), 'aluminium');
+    const top = (x) => { const a = [[1100, 694], [1180, 657], [1300, 611], [1420, 579], [1486, 571]]; for (let k = 1; k < a.length; k++) if (x <= a[k][0]) return lerp(a[k - 1][1], a[k][1], (x - a[k - 1][0]) / (a[k][0] - a[k - 1][0])) + 8; return 579; }, tilt = 0.36, on = (gq, x, y, dz = 0) => gq.apply(M4.mul(M4.t(x, y, top(x) + dz), M4.ry(-Math.PI / 2 + tilt)));
+    C.add(on(cylX(27, -4, 3, { c: 1 }), 1216, 0), 'gloss').add(on(knob(17, 15, { grip: 36 }), 1216, 0, 2), 'aluminium').add([0, 1, 2, 3, 4].map((k) => [-1, 1].map((s) => on(cylX(9.5, -4, 4, { c: 1.2 }), 1140 + k * 58, s * 78, 1))), 'gloss').add([0, 1, 2, 3, 4].map((k) => [-1, 1].map((s) => on(revolve([[-3, 9.5], [-3, 11.5], [3.4, 11.2], [3.4, 9.5]], 36), 1140 + k * 58, s * 78, 1))), 'polished');
+    C.add([on(box(0, 0, 0, 12, 92, 54, 4), 1330, 0, -2), on(box(0, 0, 0, 12, 40, 40, 4), 1394, -24, -2), on(box(0, 0, 0, 12, 40, 40, 4), 1394, 24, -2)], 'gloss').add([0, 1, 2, 3].map((k) => on(box(0, 0, 0, 6, 118, 7, 1.5), 1118 + k * 13, 0, 2)), 'satinBlack').add([on(box(0, 0, 0, 5, 86, 48, 6), 1330, 0, 3)], 'leather');
+  }
+  { // steering wheel, column, paddles
+    const W = part('steering-wheel', 'Steering wheel', 'Hollow carbon rim with leather grips and a flat bottom. The starter button sits on the right spoke.', { priority: 1, facts: { Diameter: '360 mm', Rim: 'carbon fibre', Ratio: '14.3 : 1' }, explode: [220, 0, 1100, 0.35] }), F = wheelFrame([1215, yD, 716], 21); W.node('steer:wheel', F); const n = { node: 'steer:wheel' }, o = { R: 164, flat: 27 };
+    W.add([rimSeg(o, 14.5, 16, 33, 147), rimSeg(o, 14.5, 15, 222, 318)], 'carbon', n);
+    const grip = (a, b) => rimSeg(o, 16.5, 18.5, a, b, (t) => 0.95 + 0.12 * Math.sin(Math.PI * t)); W.add([grip(-42, 33), grip(147, 222)], 'leatherRed', n);
+    for (const s of [-1, 1]) W.add(S.mesh(S.smin(10, S.capsule([0, s * 150, -6], [4, s * 98, -16], 19, 12), S.capsule([0, s * 154, -34], [4, s * 104, -34], 15, 10)), { h: 2.4 }), 'leatherRed', n);
+    const spk = rnd([[-122, 26], [-106, 34], [0, 40], [106, 34], [122, 26], [118, -4], [84, -44], [52, -80], [40, -100], [37, -146], [-37, -146], [-40, -100], [-52, -80], [-84, -44], [-118, -4]], [12, 14, 60, 14, 12, 16, 40, 30, 20, 5, 5, 20, 30, 40, 16]); W.add(plateX(spk, 9, { bevel: 2.5, holes: [] }).at(2, 0, 0), 'aluminium', n);
+    const bag = rnd([[-62, 30], [0, 38], [62, 30], [68, -26], [40, -74], [0, -86], [-40, -74], [-68, -26]], [22, 90, 22, 40, 34, 40, 34, 40]); W.add(S.mesh(S.sub(S.smin(5, S.extPoly(bag, 'x', 6, 34, 9)), S.sphere([330, 0, -22], 297)), { min: [2, -74, -92], max: [40, 74, 46], h: 2, crease: 60 }), 'leather', n);
+    const ell = (a, b) => Array.from({ length: 56 }, (_, k) => [a * Math.cos((k * TAU) / 56), b * Math.sin((k * TAU) / 56)]); W.add([plateX(ell(26, 15), 3, { holes: [ell(22.6, 12)], bevel: 0.8 }).at(33, 0, -20), plateX(rnd([[0, 12.5], [10.5, 10.5], [-0.4, -1.6], [21, -1.6], [19.5, -7], [-10, -7], [-12, -5], [-11, -2.6]], 0.6), 3, { bevel: 0.8 }).at(33, 0, -20)], 'chrome', n);
+    W.add([-1, 1].map((s) => cylX(13, 9, 14.5, { c: 1.2 }).at(0, s * 88, 8)), 'gloss', n).add([-1, 1].map((s) => revolve([[9, 13], [9, 15.2], [14, 14.8], [14, 13]], 40).at(0, s * 88, 8)), 'polished', n); const sb = screen([15, 88, 8], [0, 1, 0], [0, 0, 1], 22, 11); W.add(sb.geo, 'decal:lfa-start', { ...n, uv: sb.uv, ao: false });
+    W.add([plateX(rnd([[-13, 5.5], [14, 5.5], [12, 2], [-3, 2], [-4, -0.6], [7, -0.6], [6, -3.4], [-5.5, -3.4], [-7, -7], [-12, -7]], 0.4), 2, { bevel: 0.5 }).at(11, 0, -122)], 'chrome', n);
+    const col = part('steering-column', 'Steering column', 'Mounted straight onto the carbon structure. The shift paddles stay with the column, so they never move away from your fingers.', { priority: 2, explode: [160, 0, 1000, 0.35] }), q = (g2) => g2.apply(F); col.add([q(cylX(46, -150, -26, { c: 6 })), q(S.mesh(S.smin(12, S.box([-90, 0, -8], [120, 104, 96], 20), S.cyl([-150, 0, 0], [-34, 0, 0], 50, 6)), { h: 3.4 }))], 'satinBlack').add([rod(v3.add([1215, yD, 716], [-140, 0, -54]), [600, yD + 40, 420], 14)], 'steel');
+    for (const s of [-1, 1]) col.add(q(S.mesh(S.sub(S.smin(6, S.beam([-30, s * 62, 14], [-30, s * 104, 22], 6, 26, 2.5, [0, 0, 1]), S.beam([-30, s * 104, -12], [-28, s * 116, 92], 5.5, 25, 2.5, [0, 1, 0], 5.5, 17)), S.sphere([-10, s * 104, 40], 12)), { min: [-42, Math.min(s * 40, s * 140), -40], max: [-16, Math.max(s * 40, s * 140), 110], h: 1.8 })), 'aluminium').add(q(rod([-70, s * 40, -14], [-66, s * 150, -30], 6)), 'satinBlack').add(q(rod([-66, s * 120, -26], [-65, s * 158, -31], 9.5, { c: 2 })), 'satinBlack');
+    col.add(cylX(24, 0, 20, { c: 3 }).apply(M4.mul(M4.t(1086, yD + 124, 610), M4.ry(-0.3))), 'aluminium').add(cylX(13, 20, 24, { c: 1 }).apply(M4.mul(M4.t(1086, yD + 124, 610), M4.ry(-0.3))), 'gloss');
+  }
+  { // doors
+    for (const s of [-1, 1]) {
+      const d = part(`door-trim-${s < 0 ? 'l' : 'r'}`, `Door panel, ${s < 0 ? 'left' : 'right'}`, 'One sweeping leather form with a carbon band, a metal handle and a pull strap in the seat colour.', { explode: [0, s * 700, 0, 0.2] }), Y = (p) => [p[0], p[1] * s, p[2]];
+      const xs = [784, 900, 1050, 1250, 1450, 1650, 1850, 1990], sw = (x) => Math.exp(-Math.pow((x - 1520) / 330, 2)), sec = xs.map((x) => { const k = sw(x), zt = 852 + (x - 762) * 0.025; return [[x, 742, zt - 2], [x, 722, zt - 12], [x, 712 - 6 * k, zt - 80], [x, 704 - 34 * k, 700 - 30 * k], [x, 694 - 70 * k, 640 - 46 * k], [x, 692 - 68 * k, 590 - 40 * k], [x, 704 - 34 * k, 500], [x, 712 - 14 * k, 400], [x, 712, 300], [x, 716, 248]].map(Y); });
+      const g = loft(sec, { crease: { 1: 0.8, 4: 0.7 }, face: [0, -s, 0] }); d.add(thicken(g, 6), 'leather').add(stitches(g, [[820, 716, 830], [1100, 712, 770], [1350, 690, 690], [1620, 660, 640], [1900, 700, 700]].map(Y), { gap: 7, len: 4.6, r: 0.8 }), 'stitchRed', { ao: false });
+      const strip = loft([[800, 0], [960, 1], [1120, 1.2], [1290, 0.6], [1400, 0]].map(([x, k]) => [[x, 709, 838], [x, 703, 800 - 14 * k], [x, 700, 764 - 30 * k], [x, 706, 748 - 34 * k]].map(Y)), { face: [0, -s, 0] }); d.add(thicken(strip, 4), 'carbon');
+      d.add(sweep(spline([[1130, 690, 700], [1200, 652, 690], [1330, 628, 640], [1450, 624, 580], [1500, 640, 548]].map(Y), 40), 1, { profile: poly.rect(34, 20, 9, 5), up: [0, 0, 1], scale: (t) => 0.8 + 0.3 * Math.sin(Math.PI * t) }), 'leatherRed').add([S.mesh(S.sub(S.box([1040, 700 * s, 772], [150, 22, 52], 12), S.box([1040, 690 * s, 772], [130, 22, 34], 10)), { h: 2.6 }), box(1040, 692 * s, 772, 122, 8, 16, 4)], 'aluminium');
+      d.add(revolve([[0, 0], [0, 74], [5, 76], [7, 72], [5, 66], [6, 0]], 72).apply(M4.axisX(Y([1010, 712, 420]), [0, -s, 0])), 'satinBlack').add(loft([[1150, 0], [1400, 1], [1700, 1], [1900, 0]].map(([x, k]) => [[x, 706 - 26 * k, 408], [x, 672 - 20 * k, 398], [x, 668 - 20 * k, 380], [x, 700 - 24 * k, 300]].map(Y)), { crease: { 1: 1.2 }, face: [0, -s, 0.2] }), 'leather');
+    }
+  }
+  { // roof lining, pillars, rear wall, mirror, pedals
+    const gh = subdivide(lfaGreenhouse().mirrored(), 3), up = part('headliner', 'Headliner and pillars', 'Alcantara keeps reflections out of the windscreen.', { explode: [60, 0, 1150, 0.4], priority: 3 }), inn = (n, d) => { const g = offsetSurf(byTag(gh, n), -d); return S.simplify(new Geo(g.p, g.i, g.n), 0.6, { normalsWeight: 0.4 }).flip(); }; up.add(inn('roof', 34), 'alcantara').add(inn('rail', 24), 'alcantara');
+    up.add([box(1420, 0, 1140, 130, 190, 26, 10)], 'satinBlack').add([-1, 1].map((s) => extrude(poly.rect(170, 330, 30, 6), 14, { bevel: 5, bevelSeg: 3 }).apply(M4.mul(M4.t(1408, s * 292, 1112), M4.ry(0.2), M4.rx(-s * 0.05)))), 'alcantara');
+    const mr = mirror([1330, 0, 1078]); part('mirror', 'Rear-view mirror', 'Looks back through the glass over the luggage bay.', { explode: [0, 0, 1100, 0.4], priority: 3 }).add(mr.body, 'satinBlack').add(mr.glass, 'chrome').add(mr.stem, 'satinBlack');
+    const pd = pedals({ x: 800, y: yD - 10, z: 178, w: 66, gap: 82, h: 140, tilt: 40 }); part('pedals', 'Pedals', 'Two floor-hinged pedals forged in aluminium. The clutch looks after itself.', { priority: 2, facts: { Pedals: '2, floor-hinged' }, explode: [-100, 0, 700, 0.3] }).add(pd.pads, 'aluminium').add(pd.arms, 'satinBlack').add(pd.rest, 'aluminium');
+    const wall = [[-660, 0], [-420, 1], [-150, 1], [0, 1], [150, 1], [420, 1], [660, 0]].map(([y]) => [[1890, y, 170], [1916, y, 380], [1950, y, 560], [1990, y, 600], [2060, y, 612], [2300, y, 616], [2800, y, 640]]); part('rear-wall', 'Rear wall and luggage bay', 'A shallow tray for bags sits right above the gearbox.', { explode: [160, 0, 900, 0.35], priority: 3 }).add(loft(wall, { crease: { 3: 1 }, face: [-0.5, 0, 1] }), 'carpet').add([-1, 1].map((s) => rod([1990, s * 420, 640], [1990, s * 160, 690], 13)), 'satinBlack').add(screen([2010, 0, 840], [0, -1, 0], [0.4, 0, 1], 960, 420).geo, 'glass', { ao: false, edge: 0 });
+  }
+  void DEG; void polarX; void sphere; void cylX; void rod;
+}
+const rnd = poly.round;

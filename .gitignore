@@ -8,3 +8,12 @@ captures/
 # downloads are built into docs/, which is committed.
 dist/*
 !dist/lively/
+
+# car packs: written by `npm run cars`; the ready-made copies the pages load are in docs/cars/
+assets/cars/*.bin
+# working notes and local settings
+.claude/
+cars/PLAN.md
+cars/*/NOTES.md
+cars/**/.*.mjs
+/-.png

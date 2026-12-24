@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { openAmount } from './zoomopen.js';
 import { $, TAU, clamp, lerp, easeInOut, easeOut, isPhone, isShown, reducedMotion, setText } from './util.js';
 import { createTheme } from './theme.js';
 import { createCameraRig, makePose, copyPose } from './camera.js';
@@ -79,6 +81,9 @@ export function createUI(ctx) {
     lastExplode: 0,
   };
   const interactive = () => app.mode === 'ui' && !app.boxed;
+  // a wallpaper app that can close the wallpaper altogether (the GNOME renderer): there the
+  // power switch closes it instead of freezing it
+  const host = typeof window.wallpaperHost?.close === 'function' ? window.wallpaperHost : null;
 
   // ------------------------------------------------------------------ modules
   const theme = createTheme(stage);
@@ -125,6 +130,7 @@ export function createUI(ctx) {
     onWallpaper: () => goWall('button'),
     onRecord: () => recorder.open(),
     onPower: () => togglePower(),
+    closesApp: () => !!host,
     onBox: () => openBox(),
     onZoom: (dir) => zoomStep(dir),
     onResetView: () => resetView(),
@@ -134,12 +140,14 @@ export function createUI(ctx) {
   // ------------------------------------------------------------------ power switch
   // Off = a still of the wallpaper, nothing renders (see power.js). Switched off from the
   // interface of a wallpaper session, it first eases back to the wallpaper composition,
-  // so the still looks like the wallpaper rather than the interactive view.
+  // so the still looks like the wallpaper rather than the interactive view. With a `host`
+  // that can close the wallpaper, off closes it.
   const power = createPower(ctx, {
     onOff: () => { hideHint(); showTip(null); },
     onOn: () => { app.lastInput = now(); if (started) layoutChanged(); },
   });
   function switchOff() {
+    if (host) { host.close(); return; }
     if (power.state !== 'on' || app.boxed || app.mode === 'rec' || recorder.recording) return;
     select(null);
     app.hover = null;
@@ -169,6 +177,7 @@ export function createUI(ctx) {
   // ------------------------------------------------------------------ explode animation
   const ex = { active: false, t: 0, dur: 1.4, from: 0, to: 0 };
   function explodeTo(v, dur = 1.4) {
+    zo.k = 0; zo.on = false;
     ex.from = reg.explode;
     ex.to = clamp(v, 0, 1);
     if (Math.abs(ex.to - ex.from) < 1e-4) { ex.active = false; return; }
@@ -178,6 +187,7 @@ export function createUI(ctx) {
   }
   function explodeSet(v) {
     ex.active = false;
+    zo.k = 0; zo.on = false;
     reg.setExplode(clamp(v, 0, 1));
     labels.relayout();
   }
@@ -188,6 +198,62 @@ export function createUI(ctx) {
     reg.setExplode(lerp(ex.from, ex.to, k));
     if (ex.t >= ex.dur) ex.active = false;
   }
+
+  // ------------------------------------------------------------------ zooming in opens the watch
+  // The closer the camera, the further the parts move apart; zooming out puts them together again. The part
+  // under the pointer stays in place on the screen. Seen flat on, the layers would only hide each other, so
+  // the camera also leans over while they separate. The slider, the keys and a new view take over from it.
+  const zo = { on: true, ref: 0, k: 0, base: 0, part: null, at: -1e9, flight: false, az: 0, el: 0, home: new THREE.Vector3() };
+  const _z0 = new THREE.Vector3();
+  const zEase = (x) => x * x * (3 - 2 * x);
+  function zoomView(dist) {
+    zo.home.copy(tmpPose.target); zo.on = true; zo.ref = dist; zo.k = 0; zo.part = null; zo.flight = true; }
+  // zooming all the way out leads back to the dial, and from there to the garage
+  let outAt = -1e9;
+  function zoomedOut() {
+    const t = now();
+    if (zo.flight || t - outAt < 900) return true;
+    if (!ctx.openRoom || !(zo.ref > 0) || stage.camera.position.distanceTo(stage.controls.target) < zo.ref * 1.3) return false;
+    outAt = t;
+    if (app.view !== 'dial') setView('dial', { dur: 1.3 }); else ctx.openRoom('bench');
+    return true;
+  }
+  function noteZoom(x, y) {
+    const t = now();
+    if (t - zo.at > 350) {
+      const id = picker.pickAt(x, y);
+      zo.part = (id && reg.byId.get(id)) || zo.part;
+      if (zo.k < 0.02) { // how far to lean: up to 52° off the axis the watch is seen along
+        rig.readPose(tmpPose3);
+        const back = Math.cos(tmpPose3.az) < 0; const off = back ? tmpPose3.az - Math.PI * Math.sign(tmpPose3.az || 1) : tmpPose3.az;
+        const s = back ? -1 : off > 0.15 ? 1 : -1;
+        zo.az = Math.max(0, 0.86 - Math.abs(off)) * s; zo.el = Math.max(0, 0.34 - tmpPose3.el);
+      }
+    }
+    zo.at = t;
+  }
+  function updateZoomOpen(dt) {
+    if (!interactive()) { zo.k = 0; return; }
+    if (zo.flight && !rig.tweening) zo.flight = false;
+    if (zo.flight || !(zo.ref > 0)) return;
+    const d = stage.camera.position.distanceTo(stage.controls.target);
+    if (!zo.on) { if (d > zo.ref && !ex.active) zo.on = true; return; }
+    const want = openAmount(zo.ref, d);
+    if (Math.abs(want - zo.k) < 1e-4) return;
+    if (zo.k === 0) { ex.active = false; zo.base = reg.explode; }
+    const was = zo.k;
+    zo.k += clamp(want - zo.k, -dt * 1.6, dt * 1.6);
+    const p = zo.part;
+    if (p) _z0.copy(p.object.position);
+    reg.setExplode(Math.max(zo.base, zo.k));
+    reg.applyExplode();
+    if (p) _z0.subVectors(p.object.position, _z0); else _z0.set(0, 0, 0);
+    if (zo.k < was) _z0.copy(zo.home).sub(rig.readPose(tmpPose3).target).multiplyScalar((was - zo.k) / was); // closing: back to where it started
+    const lean = zEase(zo.k) - zEase(was);
+    rig.nudge(_z0, zo.az * lean, zo.el * lean);
+    labels.relayout();
+  }
+  stage.renderer.domElement.addEventListener('wheel', (e) => { if (interactive() && now() - app.wokeAt >= WAKE_GUARD_MS && !garageActive()) { if (e.deltaY > 0 && zoomedOut()) { e.preventDefault(); e.stopImmediatePropagation(); return; } noteZoom(e.clientX, e.clientY); } }, { capture: true, passive: false });
 
   // ------------------------------------------------------------------ views & camera
   function uiMargins(view) {
@@ -209,6 +275,7 @@ export function createUI(ctx) {
     rig.viewPose(view, tmpPose, m.h, m.v);
     rig.tweenTo(tmpPose, dur);
     if (!keepExplode) explodeTo(view === 'exploded' ? 1 : 0, view === 'exploded' ? 1.5 : 1.2);
+    zoomView(tmpPose.dist);
     labels.relayout();
   }
 
@@ -216,6 +283,7 @@ export function createUI(ctx) {
   function arrive(view, dur = 1.1) {
     const m = uiMargins(view);
     rig.viewPose(view, tmpPose, m.h, m.v);
+    zoomView(tmpPose.dist);
     copyPose(tmpPose2, tmpPose);
     tmpPose2.dist *= 1.35;
     tmpPose2.az -= 0.12;
@@ -232,7 +300,32 @@ export function createUI(ctx) {
     if (!p || !interactive()) return;
     if (p.exposed === false && reg.explode < 0.35 && !app.xray) setXray(true);
     rig.focusPose(p, tmpPose);
+    zo.part = p; zo.az = 0; zo.el = 0; zo.flight = false;
     rig.tweenTo(tmpPose, 1.1);
+    app.userMoved = true;
+  }
+
+  // one step of the watch's story: the whole watch, or one part seen from close by
+  function step(s) {
+    if (!interactive()) return;
+    select(null);
+    setXray(false);
+    reg.highlight(null);
+    setCase(!s.part || !!s.front);
+    if (!s.part) { setView(s.view || 'dial', { dur: 1.5 }); return; }
+    setView(s.front ? 'dial' : 'movement', { dur: 1.5, keepExplode: true });
+    // the movement comes apart around the part, so frame it where it will be, not where it is
+    const open = s.front ? 0 : 0.5, was = reg.explode;
+    reg.setExplode(open);
+    rig.focusPose(s.part, tmpPose);
+    reg.setExplode(was);
+    if (!s.front) { tmpPose.az = 128 * Math.PI / 180; tmpPose.el = 20 * Math.PI / 180; }
+    tmpPose.dist = Math.max(tmpPose.dist * (s.front ? 1.35 : 2), s.front ? 84 : 62);
+    tmpPose.target.y -= tmpPose.dist * Math.tan((stage.camera.fov * Math.PI) / 360) * 0.24; // room for the text below
+    if (!s.front) reg.highlight(s.part.id);
+    explodeTo(open, 1.6);
+    rig.tweenTo(tmpPose, 1.8);
+    zoomView(tmpPose.dist);
     app.userMoved = true;
   }
 
@@ -240,6 +333,8 @@ export function createUI(ctx) {
   // wherever the camera is heading.
   function zoomStep(dir) {
     if (!interactive()) return;
+    zo.flight = false;
+    noteZoom(stage.renderer.domElement.clientWidth / 2, stage.renderer.domElement.clientHeight / 2);
     rig.destination(tmpPose);
     const c = stage.controls;
     tmpPose.dist = clamp(tmpPose.dist * (dir > 0 ? 0.8 : 1.25), c.minDistance || 1, c.maxDistance || 2000);
@@ -507,7 +602,7 @@ export function createUI(ctx) {
   let pressedAt = 0;
   function noteInput() { app.lastInput = now(); }
   function onWakeInput(e) {
-    if (power.state !== 'on') return; // switched off: only the on button (or P) does anything
+    if (power.state !== 'on' || garageActive()) return; // switched off: only the on button (or P) does anything
     noteInput();
     if (e.type === 'pointerdown') { pressed = true; pressedAt = now(); }
     if (app.boxed) return;
@@ -549,7 +644,7 @@ export function createUI(ctx) {
   }, { capture: true, passive: true });
 
   function checkIdle(t) {
-    if (power.state !== 'on') return;
+    if (power.state !== 'on' || garageActive()) return;
     if (!app.session || app.mode !== 'ui' || !(app.idleMs < Infinity)) return;
     if (t - app.lastInput < app.idleMs) return;
     if (recorder.recording || picker.dragging) return;
@@ -566,9 +661,10 @@ export function createUI(ctx) {
   // the box (no beforeRender / afterApply). Its state is synced on the box's own
   // window events and, as a fallback, polled in frameInterval().
   const boxState = { pose: makePose(), wasTweening: false, arrive: false, wallAfter: false };
-  const boxActive = () => !!(ctx.box && ctx.box.active);
-  window.addEventListener('watchbox:open', () => syncBox());
-  window.addEventListener('watchbox:close', () => syncBox());
+  // The garage (cars) covers the watches the same way, with its own interface and input.
+  const garageActive = () => !!((ctx.garage && ctx.garage.active) || (ctx.room && ctx.room.active));
+  const boxActive = () => !!(ctx.box && ctx.box.active) || garageActive();
+  for (const n of ['watchbox:open', 'watchbox:close', 'garage:open', 'garage:close', 'room:open', 'room:close']) window.addEventListener(n, () => syncBox());
 
   function openBox() {
     if (!interactive() || recorder.recording || recorder.modalOpen) return;
@@ -646,6 +742,7 @@ export function createUI(ctx) {
     if (patch.labels !== undefined && patch.labels !== null) app.wallLabels = !!patch.labels;
     if (patch.idleMs !== undefined) app.idleMs = patch.idleMs;
     if (patch.watch !== undefined) requestAppWatch(patch.watch);
+    if (patch.show !== undefined) requestShow(patch.show);
     const viewChanged = !!patch.view && patch.view !== app.wallView;
     if (patch.view) {
       app.wallView = patch.view;
@@ -689,6 +786,13 @@ export function createUI(ctx) {
     if (!w) return;
     pendingWatch = { id: w.id, persist: true };
     flushWatch();
+  }
+  // Lively's 'show' dropdown (watches or cars), replayed on every load like 'watch'
+  function requestShow(v) {
+    let seen = null; try { seen = localStorage.getItem('watch.livelyShow'); localStorage.setItem('watch.livelyShow', v); } catch { /* ignore */ }
+    if (seen === v || (seen === null && v === 'watches')) return;
+    const go = () => { if (!ready || !ctx.openGarage) { setTimeout(go, 50); return; } if (v === 'cars') ctx.openGarage({ wallpaper: app.mode === 'wall' }); else if (ctx.garage?.active) ctx.closeGarage?.(); };
+    go();
   }
   // selectWatch may only run once main.js holds the UI (it calls ui.onWatchChanged),
   // and not in the middle of a recording.
@@ -906,6 +1010,7 @@ export function createUI(ctx) {
       case 'c': case 'C': setCase(!app.caseOn); break;
       case 'w': case 'W': startWind(); break;
       case 'b': case 'B': openBox(); break;
+      case 'g': case 'G': if (ctx.openRoom) ctx.openRoom('bench'); else ctx.openGarage?.(); break;
       case 'p': case 'P': switchOff(); break;
       case '+': case '=': zoomStep(1); break;
       case '-': case '_': case '−': zoomStep(-1); break;
@@ -917,6 +1022,7 @@ export function createUI(ctx) {
       case 'Escape':
         if (controls.help.isOpen) controls.help.close();
         else if (panel.isOpen) select(null);
+        else if (ctx.openRoom) ctx.openRoom('bench');
         else if (app.session) goWall('key');
         else handled = false;
         break;
@@ -1046,7 +1152,9 @@ export function createUI(ctx) {
   }
   started = true;
   // switched off before the last restart: come back off (after a moment of frames for the still)
-  if (power.remembered) power.requestOff({ delayMs: 1500, persist: false });
+  // (a host keeps track of on / off itself)
+  if (power.remembered && host) power.forget();
+  else if (power.remembered) power.requestOff({ delayMs: 1500, persist: false });
   controls.setTime(1);
   updateViewport();
   setTimeout(() => updateViewport(), 600);
@@ -1087,6 +1195,9 @@ export function createUI(ctx) {
   }
 
   return {
+    // what the garage takes over from the wallpaper settings
+    get options() { return { session: app.session, wall: app.mode === 'wall', idleMs: app.idleMs, fps30: app.fps30, fps60: app.fps60, labels: app.wallLabels, view: app.wallView }; },
+    toast,
     beforeRender(state) {
       const t = now();
       dt = last ? clamp((t - last) / 1000, 0, 0.1) : 0;
@@ -1100,6 +1211,7 @@ export function createUI(ctx) {
         rig.update(dt);
         checkUserMoved();
         updateExplode(dt);
+        updateZoomOpen(dt);
       }
       updateWind(dt);
       updateShift(dt);
@@ -1109,8 +1221,11 @@ export function createUI(ctx) {
 
     afterApply(state) {
       app.lastExplode = reg.explode;
+      if (ctx.story?.on) labels.setEnabled(app.labels && (reg.explode > 0.2 || !!app.selected));
+      ctx.story?.awake(app.mode === 'ui' && !app.boxed && power.state === 'on');
       ruleState.dt = dt;
       ruleState.caseOn = app.caseOn;
+      ruleState.zoomOpen = zo.k;
       ruleState.explode = reg.explode;
       ruleState.hideBack = rules.hasCaseback ? hideBackNow() : false;
       rules.update(ruleState);
@@ -1168,6 +1283,6 @@ export function createUI(ctx) {
 
     // handy for debugging from the console (window.__watch.ui)
     app, rig, labels, show, theme, hud, setView, enterShow, exitShow, select, applyWallpaper,
-    goWall, wake, openBox, zoomStep, power, switchOff,
+    step, goWall, wake, openBox, zoomStep, power, switchOff,
   };
 }

@@ -23,6 +23,10 @@ export function createControls(deps) {
   $('wall-btn')?.addEventListener('click', () => deps.onWallpaper());
   $('rec-btn')?.addEventListener('click', () => deps.onRecord());
   $('power-btn')?.addEventListener('click', () => deps.onPower());
+  if (deps.closesApp()) { // off closes the wallpaper app; it is switched on outside the page
+    $('power-btn')?.setAttribute('title', 'Switch the wallpaper off: it closes, freeing its memory and GPU (P)');
+    setText($('power-help'), 'Switch the wallpaper off (it closes; switch it on again from the system)');
+  }
   boxBtn?.addEventListener('click', () => deps.onBox());
   $('zoom-in')?.addEventListener('click', () => deps.onZoom(1));
   $('zoom-out')?.addEventListener('click', () => deps.onZoom(-1));

@@ -21,6 +21,7 @@ export function createPartRules(ctx) {
   const { reg } = ctx;
   let fades = []; // explodeHide entries
   let back = null; // solid case back entry
+  let shell = []; // the rest of the case: out of the way while zooming in takes the watch apart
 
   function prepare(p) {
     const meshes = [];
@@ -37,6 +38,7 @@ export function createPartRules(ctx) {
   function setWatch(w) {
     fades = [];
     back = null;
+    shell = [];
     if (!w) return;
     const seen = new Set();
     for (const id of Array.isArray(w.explodeHide) ? w.explodeHide : []) {
@@ -46,9 +48,11 @@ export function createPartRules(ctx) {
       fades.push(prepare(p));
     }
     const cb = w.solidCaseback ? reg.byId.get(w.solidCaseback) : null;
-    if (cb && !seen.has(cb.id)) back = prepare(cb);
+    if (cb && !seen.has(cb.id)) { back = prepare(cb); seen.add(cb.id); }
+    for (const p of reg.parts) if (p.category === 'case' && !seen.has(p.id)) shell.push(prepare(p));
   }
 
+  let shellOn = false;
   function setFade(f, k, caseOn) {
     const p = f.part;
     const visible = (p.category !== 'case' || caseOn) && k < 0.995;
@@ -70,6 +74,8 @@ export function createPartRules(ctx) {
 
   // Once per frame, before rendering. s = { dt, caseOn, explode, hideBack }
   function update(s) {
+    const open = smoothstep(0.12, 0.42, s.zoomOpen || 0);
+    if (open > 0 || shellOn) { shellOn = open > 0; for (const f of shell) setFade(f, open, s.caseOn); }
     if (fades.length) {
       const k = smoothstep(FADE_IN_EX, FADE_OUT_EX, s.explode);
       for (const f of fades) setFade(f, k, s.caseOn);

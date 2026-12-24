@@ -17,11 +17,30 @@ import { $, h, TAU, clamp, isShown, setText, firstFact, reducedMotion } from './
 const SVGNS = 'http://www.w3.org/2000/svg';
 const SOLVE_DT = 1 / 18;
 
+// Labels lie over the model: scrolling and dragging that start on one belong to the model underneath.
+function passThrough(el) {
+  const canvas = () => document.querySelector('.stage-canvas');
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    canvas()?.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
+  }, { passive: false });
+  el.addEventListener('pointerdown', (d) => {
+    el.__dragged = false;
+    const end = () => { window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', end, true); window.removeEventListener('pointercancel', end, true); };
+    const move = (e) => {
+      if (e.pointerId !== d.pointerId || Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) < 5) return;
+      end(); el.__dragged = true;
+      canvas()?.dispatchEvent(new PointerEvent('pointerdown', { pointerId: d.pointerId, pointerType: d.pointerType, isPrimary: d.isPrimary, button: d.button, buttons: e.buttons, clientX: d.clientX, clientY: d.clientY, pageX: d.pageX, pageY: d.pageY, ctrlKey: d.ctrlKey, shiftKey: d.shiftKey, bubbles: true, cancelable: true }));
+    };
+    window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', end, true); window.addEventListener('pointercancel', end, true);
+  });
+}
+
 export function createLabels(ctx, rig, deps) {
   const { reg, stage, root } = ctx;
   const camera = stage.camera;
-  const layer = $('labels');
-  const svg = $('leaders');
+  const layer = deps.layer || $('labels'); // the garage brings its own layer
+  const svg = deps.svg || $('leaders');
 
   const items = new Map();
   const list = [];
@@ -66,7 +85,8 @@ export function createLabels(ctx, rig, deps) {
       it.el.addEventListener('pointerleave', () => deps.onHover(null));
       it.el.addEventListener('focus', () => deps.onHover(p.id));
       it.el.addEventListener('blur', () => deps.onHover(null));
-      it.el.addEventListener('click', (e) => { e.stopPropagation(); deps.onSelect(p.id); });
+      passThrough(it.el);
+      it.el.addEventListener('click', (e) => { e.stopPropagation(); if (!it.el.__dragged) deps.onSelect(p.id); });
       layer.append(it.el);
       it.g = document.createElementNS(SVGNS, 'g');
       it.g.setAttribute('class', 'ldr');

@@ -9,7 +9,8 @@
 // Query-string equivalents for the local file:
 //   ?wallpaper=cinematic|dial|movement|exploded&fps=30|60&labels=0&theme=dark|light|watch
 //   &idle=<seconds>|never&taskbar=<px>
-// (main.js also reads #…w-<watchId> / ?watch=<id> to pick the first watch.)
+// (main.js also reads #…w-<watchId> / ?watch=<id> to pick the first watch, and .cars / .watches /
+// c-<carId> / ?car=<id> to start in the garage.)
 //
 // In wallpaper mode the screen is clean; the first click / tap / wheel / key brings the
 // interface back, and it returns to the wallpaper after `idle` without input.
@@ -27,6 +28,7 @@
 //                      window.livelyWallpaperPlaybackChanged(data)  (--pause-event true)
 //   Wallpaper Engine:  window.wallpaperPropertyListener.applyUserProperties(props)
 // Properties:
+//   show    0 watches, 1 cars
 //   watch   dropdown index into the collection (ctx.watches order), or a watch id
 //   view    0 cinematic, 1 dial, 2 movement, 3 exploded (or the names)
 //   idle    0: 30 s, 1: 1 min, 2: 2 min, 3: 5 min, 4: 10 min, 5: never (values > 5 = seconds)
@@ -145,6 +147,7 @@ export function installWallpaperHooks(deps) {
       const ms = idleIndex(value);
       if (ms !== undefined) deps.apply({ idleMs: ms });
     } else if (key === 'watch') deps.apply({ watch: value });
+    else if (key === 'show') deps.apply({ show: isIndex(value) ? ['watches', 'cars'][Number(value)] : String(value).toLowerCase() });
   }
 
   function applyWE(props) {

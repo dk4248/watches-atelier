@@ -28,6 +28,31 @@ function fontCss() {
   }).join('\n');
 }
 
+// The garage: every car with packs in assets/cars becomes cars/<id>.js (five gzip packs as base64) beside the
+// page, loaded when that car is picked. Thumbnails for the picker go into the page.
+const CAR_SECTIONS = ['body', 'chassis', 'interior', 'engine', 'driveline'];
+// a fresh clone has no packs in assets/cars: the finished files in docs/cars are used as they are
+const hasPacks = (id) => [...CAR_SECTIONS, 'lite'].every((s) => fs.existsSync(path.join(root, 'assets/cars', `${id}.${s}.bin`)));
+const READY = path.join(root, 'docs/cars'), ready = (id) => [`${id}.js`, `${id}.lite.js`].every((n) => fs.existsSync(path.join(READY, n)));
+function carIds() {
+  const listed = [...fs.readFileSync(path.join(root, 'src/garage/cars.js'), 'utf8').matchAll(/\bid: '([\w-]+)'/g)].map((m) => m[1]);
+  return listed.filter((id) => hasPacks(id) || ready(id));
+}
+function writeCars(dir) {
+  fs.mkdirSync(dir, { recursive: true }); let total = 0;
+  for (const id of carIds()) {
+    if (!hasPacks(id)) { for (const n of [`${id}.js`, `${id}.lite.js`]) { const to = path.join(dir, n); if (path.resolve(dir) !== READY) fs.copyFileSync(path.join(READY, n), to); total += fs.statSync(to).size; } continue; }
+    const src = CAR_SECTIONS.map((s) => path.join(root, 'assets/cars', `${id}.${s}.bin`)), out = path.join(dir, `${id}.js`), newest = Math.max(...src.map((f) => fs.statSync(f).mtimeMs));
+    if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < newest) fs.writeFileSync(out, `(window.__carPacks=window.__carPacks||{})[${JSON.stringify(id)}]={${CAR_SECTIONS.map((s, k) => `${s}:"${fs.readFileSync(src[k]).toString('base64')}"`).join(',')}};\n`);
+    total += fs.statSync(out).size;
+    const lite = path.join(root, 'assets/cars', `${id}.lite.bin`), lo = path.join(dir, `${id}.lite.js`); if (!fs.existsSync(lo) || fs.statSync(lo).mtimeMs < fs.statSync(lite).mtimeMs) fs.writeFileSync(lo, `(window.__carLite=window.__carLite||{})[${JSON.stringify(id)}]="${fs.readFileSync(lite).toString('base64')}";\n`); total += fs.statSync(lo).size;
+  }
+  return total;
+}
+function carThumbs() {
+  return carIds().map((id) => { const f = path.join(root, 'assets/cars', `${id}.jpg`); return fs.existsSync(f) ? `<script type="text/plain" id="thumb-${id}">data:image/jpeg;base64,${fs.readFileSync(f).toString('base64')}</script>` : ''; }).join('');
+}
+
 async function bundle(artifact) {
   const res = await esbuild.build({
     entryPoints: [path.join(root, 'src/main.js')],
@@ -37,7 +62,7 @@ async function bundle(artifact) {
     write: false,
     target: ['es2020'],
     legalComments: 'none',
-    define: { __ARTIFACT__: artifact ? 'true' : 'false' },
+    define: { __ARTIFACT__: artifact ? 'true' : 'false', __CAR_DEV__: 'false' },
     logLevel: 'warning',
   });
   // keep "</script>" sequences from ending the inline script early
@@ -49,7 +74,7 @@ async function buildAll() {
   const page = fs.readFileSync(path.join(root, 'src/page.html'), 'utf8');
   const fonts = fontCss();
   const [jsLocal, jsArtifact] = await Promise.all([bundle(false), bundle(true)]);
-  const fill = (js) => page.replace('/*FONTS*/', () => fonts).replace('<!--SCRIPT-->', () => `<script>${js}</script>`);
+  const thumbs = carThumbs(), fill = (js) => page.replace('/*FONTS*/', () => fonts).replace('<!--CARS-->', () => thumbs).replace('<!--SCRIPT-->', () => `<script>${js}</script>`);
 
   const fragmentArtifact = fill(jsArtifact);
   const fragmentLocal = fill(jsLocal);
@@ -98,6 +123,7 @@ async function buildAll() {
     IsAbsolutePath: false,
   }, null, 2));
   fs.writeFileSync(path.join(lively, 'LivelyProperties.json'), JSON.stringify({
+    show: { type: 'dropdown', value: 0, text: 'On show', items: ['Watches', 'Cars'] },
     watch: { type: 'dropdown', value: 0, text: 'Watch of the day', items: watchItems },
     view: { type: 'dropdown', value: 0, text: 'Wallpaper view', items: ['Cinematic loop', 'Dial', 'Movement', 'Exploded'] },
     idle: { type: 'dropdown', value: 2, text: 'Back to wallpaper after', items: ['30 seconds', '1 minute', '2 minutes', '5 minutes', '10 minutes', 'Never'] },
@@ -106,6 +132,8 @@ async function buildAll() {
     fps60: { type: 'checkbox', value: false, text: 'Keep 60 fps while idle' },
     theme: { type: 'dropdown', value: 0, text: 'Background', items: ['Match the watch', 'Light', 'Dark'] },
   }, null, 2));
+  const carBytes = writeCars(path.join(lively, 'cars')); // the Lively package carries its own copy
+  for (const id of carIds()) { fs.mkdirSync(path.join(dist, 'cars'), { recursive: true }); for (const n of [`${id}.js`, `${id}.lite.js`]) fs.copyFileSync(path.join(lively, 'cars', n), path.join(dist, 'cars', n)); }
   fs.writeFileSync(path.join(dist, 'artifact.html'), fragmentArtifact.replace('<!--/head-->', ''));
 
   // GitHub Pages site (docs/, published from main): the live viewer, the wallpaper page
@@ -114,16 +142,19 @@ async function buildAll() {
   // landing page) and docs/img/ are written by hand.
   const docs = path.join(root, 'docs');
   for (const d of ['app', 'wallpaper', 'download']) fs.mkdirSync(path.join(docs, d), { recursive: true });
-  fs.writeFileSync(path.join(docs, 'app', 'index.html'), full);
-  fs.writeFileSync(path.join(docs, 'wallpaper', 'index.html'), wallpaperHtml);
+  // both pages share docs/cars
+  const shared = (html) => html.replace('<script', () => `<script>window.__carBase='../cars/'</script>\n<script`);
+  fs.writeFileSync(path.join(docs, 'app', 'index.html'), shared(full));
+  fs.writeFileSync(path.join(docs, 'wallpaper', 'index.html'), shared(wallpaperHtml));
+  writeCars(path.join(docs, 'cars'));
   const pkgFiles = fs.readdirSync(lively).filter((n) => fs.statSync(path.join(lively, n)).isFile()).sort();
   fs.writeFileSync(path.join(docs, 'download', 'watches-atelier-lively.zip'),
-    zipFiles(pkgFiles.map((n) => ({ name: n, data: fs.readFileSync(path.join(lively, n)) }))));
+    zipFiles([...pkgFiles, ...carIds().flatMap((id) => [`cars/${id}.js`, `cars/${id}.lite.js`])].map((n) => ({ name: n, data: fs.readFileSync(path.join(lively, n)) }))));
   // the restart guard on its own, for wallpapers imported from the zip
   fs.writeFileSync(path.join(docs, 'download', 'watches-atelier-guard.zip'),
     zipFiles(['install-guard.ps1', 'lively-guard.ps1'].map((n) => ({ name: n, data: fs.readFileSync(path.join(root, 'tools', n)) }))));
   const kb = (s) => (Buffer.byteLength(s) / 1024).toFixed(0);
-  console.log(`[build] ${new Date().toLocaleTimeString()} ok in ${Date.now() - t0} ms — full ${kb(full)} KB, artifact ${kb(fragmentArtifact)} KB`);
+  console.log(`[build] ${new Date().toLocaleTimeString()} ok in ${Date.now() - t0} ms — full ${kb(full)} KB, artifact ${kb(fragmentArtifact)} KB, cars ${(carBytes / 1048576).toFixed(1)} MB (${carIds().join(', ') || 'none built'})`);
 }
 
 // --solo <watchId>[:part,part]  → dist/solo-<watchId>[-parts].html with only that
@@ -165,10 +196,11 @@ async function buildDev(entry) {
   const name = path.basename(abs, '.js');
   const res = await esbuild.build({
     entryPoints: [abs], bundle: true, format: 'iife', minify: false, write: false, target: ['es2020'],
-    define: { __ARTIFACT__: 'false' }, logLevel: 'warning',
+    define: { __CAR_DEV__: 'true', __ARTIFACT__: 'false' }, logLevel: 'warning',
   });
   const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>dev ${name}</title><style>${fontCss()}\nhtml,body{margin:0;height:100%;overflow:hidden;background:#e9eaec}#stage{position:fixed;inset:0}</style></head><body><div id="stage"></div><script>${js}</script></body></html>`;
+  const appCss = name === 'garage-app' ? (fs.readFileSync(path.join(root, 'src/page.html'), 'utf8').match(/<style>([\s\S]*?)<\/style>/) || [])[1].replace('/*FONTS*/', '') : '';
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>dev ${name}</title><style>${fontCss()}\n${appCss}\nhtml,body{margin:0;height:100%;overflow:hidden;background:#e9eaec}#stage{position:fixed;inset:0}</style></head><body><div id="stage"></div><script>${js}</script></body></html>`;
   const file = path.join(dist, `dev-${name}.html`);
   fs.writeFileSync(file, html);
   console.log(`[build] dev ok → ${path.relative(root, file)} (${(html.length / 1024).toFixed(0)} KB)`);

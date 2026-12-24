@@ -1,0 +1,8 @@
+{
+  "uuid": "watches-atelier@dk4248.github.io",
+  "name": "Watch Atelier wallpaper",
+  "description": "Runs the Watch Atelier 3D watch replicas as an interactive live wallpaper.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "session-modes": ["user", "unlock-dialog"],
+  "url": "https://github.com/dk4248/watches-atelier"
+}
