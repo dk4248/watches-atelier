@@ -194,7 +194,7 @@ export function createRegistry() {
   }
 
   return {
-    parts, byId, add, onUpdate, apply, setExplode, anchorWorld, setXray, highlight,
+    parts, byId, add, onUpdate, apply, applyExplode, setExplode, anchorWorld, setXray, highlight,
     setCategoryVisible, clear,
     get explode() { return explodeAmount; },
     get xray() { return xrayOn; },

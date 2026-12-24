@@ -88,5 +88,6 @@ export function createPower(ctx, deps = {}) {
     refresh,
     afterRender,
     turnOn,
+    forget() { remembered = false; remember(false); },
   };
 }

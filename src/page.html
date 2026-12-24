@@ -495,6 +495,10 @@ html.power-off .ui { display: none; }
         <span class="box-cap">Watch box</span>
         <span id="box-name" class="box-name"></span>
       </button>
+      <button id="garage-btn" class="btn box-btn" type="button" title="Garage: the cars (G)" aria-label="Garage">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5V6L8 2.2 14.5 6v7.5M3.8 13.5V8.2h8.4v5.3M3.8 10.4h8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Garage</span>
+      </button>
       <span class="grp-cap caps" aria-hidden="true">View</span>
       <div class="seg" role="group" aria-label="View">
         <button type="button" data-view="dial" aria-pressed="true" title="Dial (D)">Dial</button>
@@ -564,7 +568,7 @@ html.power-off .ui { display: none; }
       <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Explode less / more</dd>
       <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>R</kbd></dt><dd>Zoom in / out · reset the view</dd>
       <dt><kbd>Space</kbd></dt><dd>Wallpaper</dd>
-      <dt><kbd>P</kbd></dt><dd>Switch the wallpaper off / on (off: a still image, no GPU load)</dd>
+      <dt><kbd>P</kbd></dt><dd id="power-help">Switch the wallpaper off / on (off: a still image, no GPU load)</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close panel · back to the wallpaper</dd>
     </dl>
     <p class="tips">Drag to orbit; scroll, pinch or use + − to zoom. Click a part for details. Drag the crown sideways to wind. In wallpaper mode, click anywhere to explore — it goes back to the wallpaper by itself after a while.</p>
@@ -586,4 +590,5 @@ html.power-off .ui { display: none; }
     <span class="on-cap">Off</span><span class="on-act">Switch on</span>
   </button>
 </div>
+<!--CARS-->
 <!--SCRIPT-->

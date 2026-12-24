@@ -1,7 +1,10 @@
 # Watch Atelier
 
-Real-time 3D replicas of four mechanical watches, made to run as an interactive live wallpaper.
-Every wheel really meshes and turns at its true rate, in sync with your clock: the escapements
+Real-time 3D replicas of four mechanical watches and six cars, made to run as an interactive live
+wallpaper. You arrive in a garage at night: the cars are parked under their lamps and the watch box
+is on the workbench. Walk up to a car, or open the box.
+
+In the watches, every wheel really meshes and turns at its true rate, in sync with your clock: the escapements
 tick beat by beat, the Spring Drive glides, rotors swing with gravity and wind the mainspring.
 
 **Website: [dk4248.github.io/watches-atelier](https://dk4248.github.io/watches-atelier/)**.
@@ -14,14 +17,26 @@ Try the live replica in your browser and download the wallpaper for Windows or L
 | NOMOS Tangente neomatik 38 Update ref. 147 | DUW 6101, automatic | ring date with red markers, gold-lettered rotor |
 | Tudor Black Bay Pro M79470-0004 | MT5652, automatic GMT | engraved 24-hour bezel, GMT hand, instantaneous date |
 
-Every part is labelled, with a description and facts. There are dial, movement, X-ray and
+| Car | Engine | Look for |
+|---|---|---|
+| Lexus LFA | 4.8-litre V10 | even-firing 72° vee, transaxle at the back, 9,000 rpm |
+| Aston Martin DBS 770 Ultimate | 5.2-litre twin-turbo V12 | planetary eight-speed with real gear ratios |
+| Audi R8 V10 performance | 5.2-litre V10 | double clutch that has the next gear ready, all-wheel drive |
+| Porsche 911 Carrera 4S (992) | 3.0-litre twin-turbo flat six | pistons that move flat, engine behind the axle |
+| McLaren F1 | 6.1-litre V12 | dihedral doors, three seats, gold-lined engine bay |
+| Mazda RX-7 Spirit R | twin-rotor 13B-REW | rotors rolling in their housings, turbos that take turns |
+
+Crankshafts, valves, chains, clutches and gears turn at their true ratios, slowed down so you can
+follow them. The engine sound is computed live from the firing order; nothing is recorded.
+
+Every part is labelled, with a description and facts. For the watches there are dial, movement, X-ray and
 exploded views, a cinematic wallpaper loop, and a leather watch box for choosing the watch of
 the day. The background is themed to the watch you're wearing.
 
 ## Install
 
-The whole replica is one offline HTML file. Once it's on your computer it needs no server and
-no internet connection.
+The wallpaper is one HTML file plus a `cars` folder with the car models beside it. Once they are
+on your computer they need no server and no internet connection.
 
 ### Windows (Lively Wallpaper)
 
@@ -61,11 +76,13 @@ Tips:
 
 ### Linux
 
-1. Download the wallpaper file and keep it somewhere permanent:
+1. Download [`watches-atelier-lively.zip`](https://dk4248.github.io/watches-atelier/download/watches-atelier-lively.zip)
+   and unpack it somewhere permanent. It holds the page and the car models:
    ```bash
-   curl -L -o ~/watches-atelier.html https://dk4248.github.io/watches-atelier/wallpaper/index.html
+   curl -L -o /tmp/wa.zip https://dk4248.github.io/watches-atelier/download/watches-atelier-lively.zip
+   unzip -o /tmp/wa.zip -d ~/watches-atelier
    ```
-   Or clone this repository; the same file is at `docs/wallpaper/index.html`.
+   Or clone this repository; the same files are in `docs/wallpaper/` and `docs/cars/`.
 2. Set it as your wallpaper, using the steps for your desktop below.
 
 **KDE Plasma (recommended)**
@@ -73,7 +90,7 @@ Tips:
 1. Right-click the desktop and open **Desktop and Wallpaper…**.
 2. Next to **Wallpaper type**, click **Get New Plugins…**, search for **HTML Wallpaper** and install it.
 3. Choose **HTML Wallpaper** as the wallpaper type and set its URL to
-   `file:///home/<you>/watches-atelier.html`.
+   `file:///home/<you>/watches-atelier/index.html`.
 4. To click and drag the watch, change **Layout** at the top of the same dialog from
    **Folder View** to **Desktop**. In Folder View the icons take the clicks.
 
@@ -87,17 +104,22 @@ The `hyprwinwrap` plugin from `hyprland-plugins` pins a window as the wallpaper.
 a Chromium-based browser in app mode and add the window rule from hyprwinwrap's README:
 
 ```bash
-chromium --app=file://$HOME/watches-atelier.html
+chromium --app=file://$HOME/watches-atelier/index.html
 ```
 
 **GNOME**
 
-GNOME can't use a web page as its wallpaper; its live-wallpaper extensions play videos only. You
-can still run the replica full screen on a workspace of its own:
+GNOME can't use a web page as its wallpaper, so this repository brings its own extension (Wayland,
+GNOME Shell). It draws the page on the desktop below your windows, uses the NVIDIA card when there is
+one, and stops drawing while windows cover the desktop. From a clone:
 
 ```bash
-chromium --kiosk file://$HOME/watches-atelier.html
+bash linux/gnome/install.sh            # install or update
+bash linux/gnome/install.sh --remove   # uninstall
 ```
+
+Log out and in once after the first install. The **Live Wallpaper** switch in the system menu turns
+it off and on. Page options go into `~/.config/watches-atelier/options`.
 
 **Online instead**
 
@@ -106,8 +128,22 @@ the wallpaper starts: `https://dk4248.github.io/watches-atelier/wallpaper/`
 
 ## Controls
 
-- Click the wallpaper to stop the animation and bring the controls back. Drag to turn the watch.
-- `+` / `−` zoom. The mouse wheel also works where the host passes it through.
+**In the garage**
+
+- Point at a car or at the workbench to light it, click to walk over. Keys `1`–`6` pick a car, `B` the watches.
+- Zoom all the way out, or press `G`, to come back to the garage.
+- Each machine tells its story in five steps: click one, or press `N` / `Shift+N`. **All controls** shows every button.
+
+**At a car or a watch**
+
+- Drag to turn, scroll or pinch to zoom. Zooming in takes the machine apart around the part under the pointer.
+- Cars: hold `↑` to accelerate, `↓` to brake, `←` / `→` change gear, `O` opens the doors, `M` switches the sound,
+  `1`–`5` change the view, `C` the cutaway, `E` takes the car apart.
+
+**Watches and wallpaper**
+
+- Click the wallpaper to stop the animation and bring the controls back.
+- `+` / `−` zoom.
 - **Watch box** (or `B`) opens the box. Click a watch to wear it today; the choice is remembered.
 - **Wind** turns the crown. On the automatics, turning the watch swings the rotor too.
 - After 2 minutes without input the page goes back to the wallpaper loop.
@@ -119,13 +155,15 @@ the wallpaper starts: `https://dk4248.github.io/watches-atelier/wallpaper/`
 ### URL options
 
 Add these to the address after `#wallpaper`, separated by dots, for example
-`watches-atelier.html#wallpaper.dial.taskbar0`:
+`index.html#wallpaper.dial.taskbar0`:
 
 | Token | Effect |
 |---|---|
 | `wallpaper` | wallpaper mode with the cinematic loop |
 | `dial` / `movement` / `exploded` | a fixed view instead of the loop |
 | `w-tangente-139`, `w-gs-sbga211`, `w-tangente-update-147`, `w-tudor-m79470` | start with that watch (overrides the last choice) |
+| `room` / `cars` / `watches` | start in the garage, at the last car, or at the watch |
+| `c-lfa`, `c-dbs`, `c-r8`, `c-c4s`, `c-f1`, `c-rx7` | start at that car |
 | `idle30` … `idle600` / `idlenever` | seconds without input before returning to the wallpaper |
 | `nolabels` | hide part labels in the wallpaper |
 | `fps30` / `fps60` | always 30 fps (saves power) / never drop to 30 fps when idle |
@@ -145,6 +183,9 @@ This writes the Lively package to `dist/lively/` and the website's pages and dow
 `docs/` (`app/`, `wallpaper/`, `download/`). The landing page `docs/index.html` and its images
 in `docs/img/` are edited by hand. The other commands:
 
+- `npm run cars` rebuilds the car models (`node cars/build.mjs f1.body` does one section). It runs three
+  helpers at a time; set `CAR_JOBS` to change that. A clone comes with finished models in `docs/cars/`, so this
+  is only needed after editing `cars/`.
 - `npm run dev` rebuilds on every change.
 - `npm run check` runs the geometry validators.
 - `node build.mjs --solo gs-sbga211:dial,hands` builds a page with only those parts of one watch.
@@ -159,6 +200,10 @@ The website is published by GitHub Pages from the `docs/` folder on `main`.
 | `src/watches/<id>/` | `spec.js` with measured dimensions and tooth counts, plus `parts/*.js` for the case, dial, hands, train, escapement and frame |
 | `src/ui/` | HUD, labels, views, wallpaper modes, Lively integration |
 | `src/box/` | the leather watch box |
+| `src/room/` | the garage hall and moving between the machines |
+| `src/garage/` | the cars at run time: engine, rotary, gearbox and chassis motion, driving model, sound, materials |
+| `cars/` | the car modeller (Node): `<id>/spec.mjs` with dimensions and tooth counts, one file per section, shared tools in `lib/` |
+| `linux/gnome/` | the GNOME extension and its installer |
 | `docs/` | the website (GitHub Pages) |
 | `research/` | measurements, build plans and validators (`check.mjs`) for each watch |
 | `tools/` | Lively install script, zip writer, capture helper |
@@ -166,6 +211,12 @@ The website is published by GitHub Pages from the `docs/` folder on `main`.
 
 ## Notes
 
-These are unofficial fan replicas for personal use. NOMOS Glashütte, Grand Seiko, Seiko and Tudor
-names and logos belong to their owners. Hidden movement parts that no published photo or drawing
+These are unofficial fan replicas for personal use. NOMOS Glashütte, Grand Seiko, Seiko, Tudor, Lexus,
+Aston Martin, Audi, Porsche, McLaren, BMW and Mazda names and logos belong to their owners. Not affiliated with
+or endorsed by any of them. Hidden movement parts that no published photo or drawing
 shows are estimates; their info panels say "estimated".
+
+For the cars, bore, stroke, power, torque and gear ratios are published figures. Makers don't publish
+everything: connecting rod lengths, valve timing, many tooth counts, suspension points and the exact place
+of some parts are estimates. Tyre grip and drivetrain losses in the driving model are set so that
+acceleration matches the published times; the RX-7 has no official one, so its 5.2 s is an estimate.

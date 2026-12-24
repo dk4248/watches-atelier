@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Watch Atelier</title>
-<meta name="description" content="Real-time 3D replicas of four mechanical watches, made to run as an interactive live wallpaper on Windows and Linux.">
+<meta name="description" content="Real-time 3D replicas of four mechanical watches and six cars, made to run as an interactive live wallpaper on Windows and Linux.">
 <meta property="og:title" content="Watch Atelier">
-<meta property="og:description" content="Four mechanical watches, alive on your desktop: every wheel turning at its true rate, in sync with your clock.">
+<meta property="og:description" content="Four mechanical watches and six cars in a garage on your desktop, with every gear, piston and rotor really working.">
 <meta property="og:image" content="https://dk4248.github.io/watches-atelier/img/box.jpg">
 <meta name="theme-color" content="#f5f3ef">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23fff' stroke='%231c1c1e' stroke-width='2.5'/%3E%3Cpath d='M16 16V8M16 16l5 3' stroke='%232347b5' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -81,6 +81,8 @@
   .watch .ref { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
   .watch ul { margin: 0 0 14px; padding-left: 18px; font-size: 14.5px; color: var(--muted); }
   .watch li { margin: 3px 0; }
+  #cars .grid { grid-template-columns: repeat(3, 1fr); }
+  .car-pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #14161a; }
   .watch .live { margin-top: auto; font-weight: 500; font-size: 15px; text-decoration: none; }
 
   /* mechanics */
@@ -116,7 +118,7 @@
   footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
 
   @media (max-width: 1000px) {
-    .grid { grid-template-columns: repeat(2, 1fr); }
+    .grid, #cars .grid { grid-template-columns: repeat(2, 1fr); }
     .facts { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 820px) {
@@ -127,7 +129,7 @@
     .wrap { padding: 0 16px; }
     header nav { gap: 14px; font-size: 14px; }
     header nav .hide-sm { display: none; }
-    .grid, .facts { grid-template-columns: 1fr; }
+    .grid, #cars .grid, .facts { grid-template-columns: 1fr; }
     .panel { padding: 22px 18px; }
   }
 </style>
@@ -138,6 +140,7 @@
     <a class="brand" href="#">Watch Atelier</a>
     <nav>
       <a href="#watches">Watches</a>
+      <a href="#cars">Cars</a>
       <a href="#install">Install</a>
       <a class="hide-sm" href="#use">Controls</a>
       <a href="https://github.com/dk4248/watches-atelier">GitHub</a>
@@ -150,15 +153,15 @@
     <section class="hero">
       <div>
         <p class="eyebrow">Live wallpaper · Windows &amp; Linux</p>
-        <h1>Four mechanical watches, alive on your desktop.</h1>
-        <p class="lede">Every wheel meshes and turns at its true rate, in sync with your clock. Escapements tick beat by beat, the Spring Drive glides, rotors swing and wind the mainspring. Click the wallpaper to take control, or open the leather box to choose the watch of the day.</p>
+        <h1>Four watches and six cars, alive on your desktop.</h1>
+        <p class="lede">A garage at night: the cars stand under their lamps, the watch box waits on the workbench. Walk up to an engine and look inside while it runs, or open the box and choose the watch of the day. Every wheel, piston and gear moves as it does in the real thing.</p>
         <div class="cta">
           <a class="btn primary" href="app/">Open the live replica</a>
           <a class="btn" href="wallpaper/">Wallpaper mode</a>
           <a class="btn" href="#install">Install</a>
         </div>
       </div>
-      <figure class="hero-img"><img src="img/box.jpg" width="1240" height="775" alt="An open cognac leather watch box with four watches on cream cushions: NOMOS Tangente, Grand Seiko Snowflake, NOMOS Tangente Update and Tudor Black Bay Pro"></figure>
+      <figure class="hero-img"><img src="img/garage.jpg" width="1280" height="800" alt="A brick garage at night with six cars parked in two rows and a watch box on the workbench"></figure>
     </section>
 
     <section id="watches">
@@ -236,6 +239,85 @@
       </div>
     </section>
 
+    <section id="cars">
+      <h2>The cars</h2>
+      <p class="section-lede">Zoom in and the car comes apart around the part you point at. The engines run in slow motion so you can follow them, and their sound is computed live from the firing order. Each car loads about 10 to 20 MB when you walk up to it.</p>
+      <div class="grid">
+        <article class="watch">
+          <img class="car-pic" src="img/car-lfa.jpg" width="880" height="495" alt="Lexus LFA" loading="lazy">
+          <div class="body">
+            <h3>Lexus LFA</h3>
+            <p class="ref">4.8-litre V10 · 560 PS</p>
+            <ul>
+              <li>Even-firing 72° vee up to 9,000 rpm</li>
+              <li>Gearbox at the rear axle for balance</li>
+            </ul>
+            <a class="live" href="app/?car=lfa">Open live →</a>
+          </div>
+        </article>
+        <article class="watch">
+          <img class="car-pic" src="img/car-dbs.jpg" width="880" height="495" alt="Aston Martin DBS 770 Ultimate" loading="lazy">
+          <div class="body">
+            <h3>Aston Martin DBS 770 Ultimate</h3>
+            <p class="ref">5.2-litre twin-turbo V12 · 770 PS</p>
+            <ul>
+              <li>Planetary eight-speed that really shifts</li>
+              <li>Doors that rise as they open</li>
+            </ul>
+            <a class="live" href="app/?car=dbs">Open live →</a>
+          </div>
+        </article>
+        <article class="watch">
+          <img class="car-pic" src="img/car-r8.jpg" width="880" height="495" alt="Audi R8 V10 performance" loading="lazy">
+          <div class="body">
+            <h3>Audi R8 V10 performance</h3>
+            <p class="ref">5.2-litre V10 · 620 PS</p>
+            <ul>
+              <li>Double clutch with the next gear ready</li>
+              <li>Shaft drive to all four wheels</li>
+            </ul>
+            <a class="live" href="app/?car=r8">Open live →</a>
+          </div>
+        </article>
+        <article class="watch">
+          <img class="car-pic" src="img/car-c4s.jpg" width="880" height="495" alt="Porsche 911 Carrera 4S" loading="lazy">
+          <div class="body">
+            <h3>Porsche 911 Carrera 4S</h3>
+            <p class="ref">3.0-litre twin-turbo flat six · 450 PS</p>
+            <ul>
+              <li>Pistons that move flat, side to side</li>
+              <li>Engine behind the rear axle</li>
+            </ul>
+            <a class="live" href="app/?car=c4s">Open live →</a>
+          </div>
+        </article>
+        <article class="watch">
+          <img class="car-pic" src="img/car-f1.jpg" width="880" height="495" alt="McLaren F1" loading="lazy">
+          <div class="body">
+            <h3>McLaren F1</h3>
+            <p class="ref">6.1-litre V12 · 627 PS</p>
+            <ul>
+              <li>Dihedral doors and a driver in the middle</li>
+              <li>Gearbox lying across the car</li>
+            </ul>
+            <a class="live" href="app/?car=f1">Open live →</a>
+          </div>
+        </article>
+        <article class="watch">
+          <img class="car-pic" src="img/car-rx7.jpg" width="880" height="495" alt="Mazda RX-7 Spirit R" loading="lazy">
+          <div class="body">
+            <h3>Mazda RX-7 Spirit R</h3>
+            <p class="ref">Twin-rotor, twin turbo · 280 PS</p>
+            <ul>
+              <li>Two rotors instead of pistons</li>
+              <li>Turbos that take turns</li>
+            </ul>
+            <a class="live" href="app/?car=rx7">Open live →</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section id="mechanics">
       <h2>Every part, really working</h2>
       <p class="section-lede">Explode any watch to see how it's built. Each of its 56 to 75 parts has a label, a description and live readouts.</p>
@@ -290,28 +372,29 @@
           <h3>Linux</h3>
           <p class="sub">with a web-page wallpaper host</p>
           <ol>
-            <li>Download <a href="wallpaper/index.html" download="watches-atelier.html"><code>watches-atelier.html</code></a> and keep it somewhere permanent, for example your home folder. Or clone the repository; the same file is at <code>docs/wallpaper/index.html</code>.</li>
+            <li>Download <a href="download/watches-atelier-lively.zip" download><code>watches-atelier-lively.zip</code></a> and unpack it into a folder that stays, for example <code>watches-atelier</code> in your home folder. It holds the page and the car models.</li>
             <li>Set it as your wallpaper, using the steps for your desktop below.</li>
           </ol>
-          <a class="btn primary" href="wallpaper/index.html" download="watches-atelier.html">Download the wallpaper (.html)</a>
+          <a class="btn primary" href="download/watches-atelier-lively.zip" download>Download the wallpaper (.zip)</a>
 
           <h4>KDE Plasma (recommended)</h4>
           <ol>
             <li>Right-click the desktop and open <b>Desktop and Wallpaper…</b>.</li>
             <li>Next to <b>Wallpaper type</b>, click <b>Get New Plugins…</b>, search for <b>HTML Wallpaper</b> and install it.</li>
             <li>Choose <b>HTML Wallpaper</b> as the wallpaper type and set its URL to
-              <pre><code>file:///home/&lt;you&gt;/watches-atelier.html</code></pre></li>
+              <pre><code>file:///home/&lt;you&gt;/watches-atelier/index.html</code></pre></li>
             <li>To click and drag the watch, change <b>Layout</b> at the top of the same dialog from <b>Folder View</b> to <b>Desktop</b>. In Folder View the icons take the clicks.</li>
           </ol>
           <p class="note">If the wallpaper stays blank, install Qt WebEngine: <code>sudo pacman -S qt6-webengine</code> (Arch), <code>sudo dnf install qt6-qtwebengine</code> (Fedora) or <code>sudo apt install qml6-module-qtwebengine</code> (Debian, Ubuntu).</p>
 
           <h4>Hyprland</h4>
           <p>The <code>hyprwinwrap</code> plugin from <code>hyprland-plugins</code> pins a window as the wallpaper. Open the file in a Chromium-based browser in app mode and add the window rule from hyprwinwrap's README:</p>
-          <pre><code>chromium --app=file:///home/&lt;you&gt;/watches-atelier.html</code></pre>
+          <pre><code>chromium --app=file:///home/&lt;you&gt;/watches-atelier/index.html</code></pre>
 
           <h4>GNOME</h4>
-          <p class="note">GNOME can't use a web page as its wallpaper; its live-wallpaper extensions play videos only. You can still run the replica full screen on a workspace of its own:</p>
-          <pre><code>chromium --kiosk file:///home/&lt;you&gt;/watches-atelier.html</code></pre>
+          <p class="note">GNOME can't use a web page as its wallpaper, so the repository brings its own extension (Wayland). Clone it, run the installer, then log out and in once:</p>
+          <pre><code>git clone --depth 1 https://github.com/dk4248/watches-atelier
+bash watches-atelier/linux/gnome/install.sh</code></pre>
 
           <details>
             <summary>Use it online instead</summary>
@@ -326,7 +409,9 @@
       <h2>Controls &amp; options</h2>
       <div class="two">
         <ul class="controls">
-          <li><b>Click</b> the wallpaper to stop the animation and bring the controls back. <b>Drag</b> to turn the watch.</li>
+          <li><b>Click</b> the wallpaper to stop the animation and bring the controls back. Point at a car or the workbench and click to walk over.</li>
+          <li><b>Drag</b> to turn. <b>Scroll or pinch</b> to zoom: zooming in takes the machine apart, zooming all the way out leads back to the garage.</li>
+          <li><b>Cars:</b> hold <kbd>↑</kbd> to accelerate, <kbd>O</kbd> opens the doors, <kbd>M</kbd> switches the sound, <kbd>N</kbd> shows the next step of the story.</li>
           <li><b>+ / −</b> zoom. The mouse wheel works where your wallpaper host passes it through.</li>
           <li><b>Watch box</b> (or <kbd>B</kbd>) opens the leather box. Click a watch to wear it today; your choice is remembered.</li>
           <li><b>Wind</b> turns the crown. On the automatics, turning the watch swings the rotor too.</li>
@@ -334,13 +419,14 @@
           <li><b>⏻</b> (or <kbd>P</kbd>) switches the wallpaper off when your laptop needs the power. It freezes on a still image and stops rendering, so it uses no GPU. The small <b>Off</b> pill in the corner switches it back on, and it stays off after a restart until you do.</li>
         </ul>
         <div>
-          <p class="note" style="margin-top:0">Add options to the address after <code>#wallpaper</code>, separated by dots. For example: <code>watches-atelier.html#wallpaper.dial.taskbar0</code></p>
+          <p class="note" style="margin-top:0">Add options to the address after <code>#wallpaper</code>, separated by dots. For example: <code>index.html#wallpaper.dial.taskbar0</code></p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Option</th><th>Effect</th></tr></thead>
               <tbody>
                 <tr><td><code>dial</code> <code>movement</code> <code>exploded</code></td><td>A fixed view instead of the cinematic loop</td></tr>
                 <tr><td><code>w-gs-sbga211</code></td><td>Start with a given watch: <code>w-tangente-139</code>, <code>w-gs-sbga211</code>, <code>w-tangente-update-147</code> or <code>w-tudor-m79470</code></td></tr>
+                <tr><td><code>c-lfa</code></td><td>Start at a given car: <code>c-lfa</code>, <code>c-dbs</code>, <code>c-r8</code>, <code>c-c4s</code>, <code>c-f1</code> or <code>c-rx7</code></td></tr>
                 <tr><td><code>idle300</code> <code>idlenever</code></td><td>Seconds without input before returning to the wallpaper</td></tr>
                 <tr><td><code>nolabels</code></td><td>Hide part labels in the wallpaper</td></tr>
                 <tr><td><code>fps30</code> <code>fps60</code></td><td>Always 30 fps to save power, or never drop to 30 fps when idle</td></tr>

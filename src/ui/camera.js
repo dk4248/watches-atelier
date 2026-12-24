@@ -200,7 +200,7 @@ export function createCameraRig(ctx) {
       else if (part.side === 'back') { out.az = 170 * DEG; out.el = 12 * DEG; }
     }
     const half = Math.atan(Math.tan((camera.fov * DEG) / 2) * Math.min(1, safeAspect(camera.aspect)));
-    out.dist = clamp((r / Math.sin(half)) * 1.5, controls.minDistance || 20, 400);
+    out.dist = clamp((r / Math.sin(half)) * 1.5, 14, 400);
     return out;
   }
 
@@ -289,6 +289,12 @@ export function createCameraRig(ctx) {
     if (tw.active) return copyPose(out, tw.to);
     return readPose(out);
   }
+  // Slide by a vector in watch coordinates and swing around the target, together with any flight under way.
+  const _s = makePose();
+  function nudge(v, dAz, dEl) {
+    if (tw.active) for (const p of [tw.from, tw.to]) { p.target.add(v); p.az += dAz; p.el = clamp(p.el + dEl, -1.45, 1.45); }
+    readPose(_s); _s.target.add(v); _s.az += dAz; _s.el = clamp(_s.el + dEl, -1.45, 1.45); applyPose(_s);
+  }
   const remaining = () => (tw.active ? Math.max(0, tw.dur - tw.t) : 0);
 
   // Called once per frame while the UI (not a show) owns the camera.
@@ -359,7 +365,7 @@ export function createCameraRig(ctx) {
   return {
     head, exploded, computeBoxes, ensureBoxes, fitDistance, fitExploded, explodedDir, viewPose, focusPose,
     readPose, applyPose, tweenTo, tweenFrom, cancel, update, setUserControl, settleControls,
-    projectContentRect, destination,
+    projectContentRect, destination, nudge,
     get tweening() { return tw.active; },
     get remaining() { return remaining(); },
     get userControl() { return userControl; },

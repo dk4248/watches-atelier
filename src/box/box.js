@@ -171,6 +171,9 @@ class Track {
 
 // ------------------------------------------------------------------ factory
 
+// The closed box as a plain object, for standing on the workbench of the garage room.
+export function boxModel(n) { const L = boxLayout(Math.max(4, Math.min(8, n))), M = getMaterials(), p = buildBox(L, { ...M, foil: M.brass }); return { L, group: p.group }; }
+
 export function createWatchBox(ctx, opts = {}) {
   const stage = ctx.stage;
   const renderer = stage.renderer;
@@ -1181,7 +1184,7 @@ export function createWatchBox(ctx, opts = {}) {
     const ac = renderer.autoClear;
     renderer.autoClear = true;
     renderer.setRenderTarget(null);
-    stage.render();
+    if (!opts.background?.()) stage.render(); // opened from the garage room: that is what lies behind
     renderer.autoClear = ac;
   }
 

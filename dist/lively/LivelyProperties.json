@@ -1,4 +1,13 @@
 {
+  "show": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "On show",
+    "items": [
+      "Watches",
+      "Cars"
+    ]
+  },
   "watch": {
     "type": "dropdown",
     "value": 0,

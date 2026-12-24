@@ -99,10 +99,11 @@ export function createStage(container, { pixelRatioCap = 2 } = {}) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 22;
+  controls.minDistance = 9;
   controls.maxDistance = 420;
   controls.rotateSpeed = 0.7;
   controls.zoomSpeed = 0.9;
+  controls.zoomToCursor = true;
   controls.target.set(0, 0, 0);
 
   // Key light that casts the hands' shadows on the dial — the single strongest cue
