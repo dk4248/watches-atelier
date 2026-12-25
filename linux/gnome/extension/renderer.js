@@ -290,7 +290,29 @@ function makeView() {
     if (crashes.length >= 3) { log('giving up on this engine'); loop.quit(); return; }
     GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => { view.load_uri(uri()); return GLib.SOURCE_REMOVE; });
   });
+  watchOver(view);
   return view;
+}
+
+// A page that has stopped answering (a lock-up inside WebKit) would stay on the desktop as a frozen picture.
+// Ask it for a sign of life every 5 s; after 30 s of silence end its process, and the handler above loads it anew.
+const QUIET_CHECKS = 6;
+function watchOver(view) {
+  let waiting = false, missed = 0, seen = false, round = 0;
+  view.connect('load-changed', () => { round++; waiting = false; missed = 0; seen = false; });
+  GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
+    if (waiting) {
+      if (seen && ++missed >= QUIET_CHECKS) {
+        log('the page has stopped answering: starting it again');
+        waiting = seen = false; missed = 0; round++;
+        view.terminate_web_process();
+      }
+      return GLib.SOURCE_CONTINUE;
+    }
+    waiting = true; const mine = round;
+    run(view, '1', (out) => { if (mine !== round) return; waiting = false; missed = 0; if (out === '1') seen = true; });
+    return GLib.SOURCE_CONTINUE;
+  });
 }
 
 function makeWindow(index, [w, h]) {

@@ -14,28 +14,31 @@ export const VOICES = {
 // a rotor fires at every turn of the shaft, so it sounds twice in the voice's 720-degree loop
 export const voiceSpec = (engine) => engine.rotary ? ({ ...VOICES[engine.id], idle: engine.idle, redline: engine.redline, cyl: [0, 360].flatMap((o) => engine.order.map((id) => ({ fire: engine.fire[id] + o, bank: 0 }))) }) : ({ ...VOICES[engine.id], idle: engine.idle, redline: engine.redline, cyl: engine.order.map((id) => ({ fire: engine.fire[id], bank: engine.banks.findIndex((b) => b.cyl.includes(id)) })) });
 
+// One audio node for the life of the page. Taking a node out of a running graph, or adding the module again, can lock
+// WebKit's page thread and its audio threads against each other for good (the whole wallpaper froze while a car loaded),
+// so changing cars only posts the new engine to the node that is already there.
 export function createSound() {
   let ctx = null, node = null, on = false, spec = null, level = 0.7, mode = '', building = null; const last = { rpm: 0, load: 0, boost: 0, cut: 0 };
-  const send = (o) => { if (!node) return; if (node.port) node.port.postMessage(o); else node.voice?.set(o.p || {}); };
+  const send = (o) => { if (!node) return; if (node.port) node.port.postMessage(o); else { if ('spec' in o) node.voice = o.spec && createVoice(o.spec, ctx.sampleRate); if (o.p) node.voice?.set(o.p); } };
+  const context = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && AC) ctx = new AC({ latencyHint: 'interactive' }); return ctx; };
   async function build() {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error('no audio'); if (!ctx) ctx = new AC({ latencyHint: 'interactive' });
-    if (node) { node.disconnect(); node = null; }
-    const src = `const createVoice = ${createVoice.toString()};\nregisterProcessor('engine-voice', class extends AudioWorkletProcessor { constructor(o) { super(); this.v = createVoice(o.processorOptions.spec, sampleRate); this.port.onmessage = (e) => { if (e.data.p) this.v.set(e.data.p); if (e.data.end) this.dead = true; }; } process(i, o) { const c = o[0]; this.v.render(c[0], c[1] || c[0]); return !this.dead; } });`;
+    if (!context()) throw new Error('no audio');
+    const src = `const createVoice = ${createVoice.toString()};\nregisterProcessor('engine-voice', class extends AudioWorkletProcessor { constructor() { super(); this.v = null; this.port.onmessage = (e) => { const d = e.data; if ('spec' in d) this.v = d.spec && createVoice(d.spec, sampleRate); if (d.p && this.v) this.v.set(d.p); }; } process(i, o) { const c = o[0]; if (this.v) this.v.render(c[0], c[1] || c[0]); return true; } });`;
     try {
-      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); try { await ctx.audioWorklet.addModule(url); } catch (e) { await ctx.audioWorklet.addModule(`data:text/javascript;base64,${btoa(src)}`); } finally { URL.revokeObjectURL(url); }
-    } catch (e) { if (!/already|registered/i.test(e?.message || '')) mode = 'script'; }
-    if (mode !== 'script') { try { node = new AudioWorkletNode(ctx, 'engine-voice', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { spec } }); mode = 'worklet'; } catch { mode = 'script'; } }
-    if (mode === 'script') { const v = createVoice(spec, ctx.sampleRate); node = ctx.createScriptProcessor(1024, 0, 2); node.voice = v; node.onaudioprocess = (e) => v.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); }
-    node.connect(ctx.destination);
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); try { await ctx.audioWorklet.addModule(url); } catch { await ctx.audioWorklet.addModule(`data:text/javascript;base64,${btoa(src)}`); } finally { URL.revokeObjectURL(url); }
+      node = new AudioWorkletNode(ctx, 'engine-voice', { numberOfInputs: 0, outputChannelCount: [2] }); mode = 'worklet';
+    } catch { mode = 'script'; node = ctx.createScriptProcessor(1024, 0, 2); node.onaudioprocess = (e) => { const b = e.outputBuffer, l = b.getChannelData(0), r = b.getChannelData(1); if (node.voice) node.voice.render(l, r); else { l.fill(0); r.fill(0); } }; }
+    send({ spec }); node.connect(ctx.destination);
   }
+  const ready = () => building || (building = build().catch((e) => { building = null; throw e; }));
   const kick = () => { if (on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }; for (const n of ['pointerdown', 'keydown']) window.addEventListener(n, kick, { capture: true, passive: true });
   return {
     get on() { return on; }, get mode() { return mode; }, get context() { return ctx; },
     // each car has its own firing order and pipes
-    setCar(engine) { spec = VOICES[engine.id] ? voiceSpec(engine) : null; if (node) { send({ end: 1 }); node.disconnect(); node = null; } if (on && spec) building = build().catch((e) => console.warn('[sound]', e.message)); },
-    async toggle(v = !on) { on = v; if (!on) { send({ p: { vol: 0 } }); setTimeout(() => { if (!on) ctx?.suspend(); }, 350); return; } if (!spec) return; const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && AC) ctx = new AC({ latencyHint: 'interactive' }); ctx?.resume().catch(() => {}); /* inside the click: browsers insist */ if (!node) { building = build(); await building; } ctx.resume().catch(() => {}); },
+    setCar(engine) { spec = VOICES[engine.id] ? voiceSpec(engine) : null; if (node) send({ spec }); else if (on && spec) ready().catch((e) => console.warn('[sound]', e.message)); },
+    async toggle(v = !on) { on = v; if (!on) { send({ p: { vol: 0 } }); setTimeout(() => { if (!on) ctx?.suspend().catch(() => {}); }, 350); return; } if (!spec) return; context()?.resume().catch(() => {}); /* inside the click: browsers insist */ await ready(); if (on) ctx.resume().catch(() => {}); },
     // inside a click: gets the sound ready for a car that is still loading
-    prime() { on = true; const AC = window.AudioContext || window.webkitAudioContext; if (!ctx && AC) ctx = new AC({ latencyHint: 'interactive' }); ctx?.resume().catch(() => {}); },
+    prime() { on = true; context()?.resume().catch(() => {}); },
     setLevel(v) { level = v; },
     // s = simulation state; quiet = nobody is at the controls
     update(s, quiet) { if (!node || !ctx || ctx.state !== 'running') return; last.rpm = s.rpm; last.load = s.throttle; last.boost = s.boost || 0; last.cut = s.limiter ? 1 : 0; send({ p: { ...last, vol: on && !quiet ? level : 0 } }); },
